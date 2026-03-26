@@ -1,0 +1,931 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="ReptileID">
+<meta name="theme-color" content="#0e1a0f">
+<meta name="description" content="AI-powered reptile species identification — diet, price, morphs and more.">
+<title>ReptileID</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+/* ── Reset & Base ───────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --night:   #0e1a0f;
+  --forest:  #162318;
+  --canopy:  #1f3321;
+  --fern:    #2e5c30;
+  --moss:    #4a8a4c;
+  --lichen:  #78b87a;
+  --dew:     #b8dab9;
+  --cream:   #f0e8d5;
+  --amber:   #c8842a;
+  --gold:    #e8b84a;
+  --rust:    #8c3a18;
+  --sand:    #d4a86a;
+  --r: 0.375rem;
+}
+
+html { height: 100%; background: var(--night); }
+
+body {
+  min-height: 100%;
+  background: var(--night);
+  color: var(--cream);
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  overflow-x: hidden;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+
+/* Subtle animated bg */
+body::before {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  background:
+    radial-gradient(ellipse 100% 60% at 0% 0%,   rgba(46,92,48,.35) 0%, transparent 55%),
+    radial-gradient(ellipse 70%  80% at 100% 100%, rgba(74,138,76,.18) 0%, transparent 50%),
+    radial-gradient(ellipse 50%  50% at 50%  50%,  rgba(14,26,15,.8)  0%, transparent 80%);
+  pointer-events: none;
+}
+
+/* Grain */
+body::after {
+  content: '';
+  position: fixed; inset: 0; z-index: 0;
+  opacity: .35;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23g)' opacity='.08'/%3E%3C/svg%3E");
+  pointer-events: none;
+}
+
+/* ── Layout ─────────────────────────────────────────────── */
+.wrap {
+  position: relative; z-index: 1;
+  max-width: 640px; margin: 0 auto;
+  padding: calc(env(safe-area-inset-top,0px) + 32px) 20px 40px;
+}
+
+/* ── Header ─────────────────────────────────────────────── */
+.header { text-align: center; margin-bottom: 40px; }
+
+.logo {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 64px; height: 64px; margin-bottom: 14px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, var(--canopy), var(--night));
+  border: 1.5px solid rgba(120,184,122,.3);
+  box-shadow: 0 0 32px rgba(74,138,76,.2);
+}
+
+.header h1 {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: clamp(2.4rem, 8vw, 3.6rem);
+  font-weight: 700;
+  letter-spacing: -.02em;
+  line-height: 1;
+  color: var(--cream);
+}
+
+.header h1 em {
+  font-style: italic;
+  color: var(--lichen);
+  font-weight: 400;
+}
+
+.sub {
+  margin-top: 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: .6rem;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--sand);
+  opacity: .7;
+}
+
+/* ── Upload card ────────────────────────────────────────── */
+.card {
+  background: rgba(22,35,24,.7);
+  border: 1px solid rgba(120,184,122,.15);
+  border-radius: var(--r);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  overflow: hidden;
+}
+
+/* Big tap-to-capture area */
+.capture-area {
+  position: relative;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  min-height: 220px;
+  padding: 40px 24px;
+  cursor: pointer;
+  transition: background .25s;
+  border-bottom: 1px solid rgba(120,184,122,.1);
+}
+
+.capture-area:active { background: rgba(74,138,76,.08); }
+
+/* Hidden file inputs */
+.capture-area input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0;
+}
+
+.cam-icon {
+  width: 60px; height: 60px; margin-bottom: 18px; opacity: .55;
+  transition: opacity .2s;
+}
+.capture-area:hover .cam-icon { opacity: .8; }
+
+.capture-area h2 {
+  font-size: 1.5rem; font-weight: 600; color: var(--cream); margin-bottom: 6px;
+}
+.capture-area p {
+  font-family: 'Space Mono', monospace;
+  font-size: .65rem; letter-spacing: .1em;
+  color: var(--sand); opacity: .65; text-transform: uppercase;
+}
+
+/* Two-button row */
+.btn-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0;
+}
+
+.action-btn {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 18px 12px;
+  background: transparent;
+  border: none; border-right: 1px solid rgba(120,184,122,.1);
+  color: var(--lichen);
+  font-family: 'Space Mono', monospace;
+  font-size: .62rem; letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer; transition: all .2s;
+  position: relative;
+}
+
+.action-btn:last-child { border-right: none; }
+.action-btn:hover { background: rgba(74,138,76,.1); color: var(--dew); }
+.action-btn:active { background: rgba(74,138,76,.18); }
+.action-btn .ico { font-size: 1rem; }
+
+/* Identify button */
+.identify-btn {
+  width: 100%; margin-top: 14px;
+  padding: 18px;
+  background: var(--fern);
+  border: 1px solid rgba(120,184,122,.35);
+  border-radius: var(--r);
+  color: var(--dew);
+  font-family: 'Space Mono', monospace;
+  font-size: .7rem; letter-spacing: .15em; text-transform: uppercase;
+  cursor: pointer; transition: all .25s;
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+}
+.identify-btn:hover:not(:disabled) { background: var(--moss); color: var(--cream); box-shadow: 0 4px 24px rgba(74,138,76,.3); }
+.identify-btn:disabled { opacity: .3; cursor: not-allowed; }
+.identify-btn .arrow { transition: transform .2s; }
+.identify-btn:hover:not(:disabled) .arrow { transform: translateX(4px); }
+
+/* ── Preview ────────────────────────────────────────────── */
+#preview-section { display: none; margin-top: 14px; }
+#preview-section.show { display: block; }
+
+.preview-img-wrap {
+  position: relative; border-radius: var(--r); overflow: hidden;
+  border: 1px solid rgba(120,184,122,.2);
+}
+
+#preview-img {
+  width: 100%; max-height: 340px; object-fit: cover; display: block;
+}
+
+.preview-badge {
+  position: absolute; top: 10px; left: 10px;
+  background: rgba(14,26,15,.88);
+  border: 1px solid rgba(120,184,122,.3);
+  border-radius: 2px;
+  font-family: 'Space Mono', monospace;
+  font-size: .58rem; letter-spacing: .12em; text-transform: uppercase;
+  color: var(--lichen); padding: 4px 10px;
+}
+
+.change-link {
+  display: block; text-align: center; margin-top: 10px;
+  font-family: 'Space Mono', monospace;
+  font-size: .6rem; letter-spacing: .1em; text-transform: uppercase;
+  color: var(--sand); opacity: .6; cursor: pointer; text-decoration: underline;
+  background: none; border: none;
+}
+.change-link:hover { opacity: 1; }
+
+/* ── Loading ─────────────────────────────────────────────── */
+#loading { display: none; margin-top: 20px; }
+#loading.show { display: block; }
+
+.scan-wrap {
+  background: rgba(22,35,24,.7); border: 1px solid rgba(120,184,122,.15);
+  border-radius: var(--r); padding: 28px 24px; text-align: center;
+}
+
+.scan-label {
+  font-family: 'Space Mono', monospace;
+  font-size: .62rem; letter-spacing: .18em; text-transform: uppercase;
+  color: var(--lichen); margin-bottom: 16px; opacity: .8;
+}
+
+.scanline {
+  width: 100%; height: 2px;
+  background: rgba(120,184,122,.12); border-radius: 1px; overflow: hidden;
+}
+
+.scanline-fill {
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--lichen), var(--dew), var(--lichen), transparent);
+  animation: sweep 1.6s ease-in-out infinite;
+  width: 50%;
+}
+
+@keyframes sweep {
+  0%   { transform: translateX(-120%); }
+  100% { transform: translateX(250%); }
+}
+
+/* ── Error ───────────────────────────────────────────────── */
+#error-box { display: none; margin-top: 14px; }
+#error-box.show { display: block; }
+.error-inner {
+  background: rgba(140,58,24,.15); border: 1px solid rgba(140,58,24,.4);
+  border-left: 3px solid var(--rust); border-radius: var(--r);
+  padding: 16px 18px;
+  font-family: 'Space Mono', monospace;
+  font-size: .68rem; line-height: 1.7; color: #e07050; letter-spacing: .03em;
+}
+
+/* ── Results ─────────────────────────────────────────────── */
+#results { display: none; margin-top: 20px; animation: rise .5s ease; }
+#results.show { display: block; }
+@keyframes rise { from { opacity:0; transform: translateY(16px); } to { opacity:1; transform: none; } }
+
+/* Species hero */
+.species-hero {
+  background: linear-gradient(135deg, rgba(31,51,33,.9), rgba(22,35,24,.95));
+  border: 1px solid rgba(120,184,122,.2);
+  border-radius: var(--r); padding: 28px 22px 24px;
+  margin-bottom: 12px; position: relative; overflow: hidden;
+}
+
+.species-hero::before {
+  content: ''; position: absolute;
+  top: -30px; right: -30px; width: 120px; height: 120px;
+  background: radial-gradient(circle, rgba(120,184,122,.12), transparent 70%);
+  pointer-events: none;
+}
+
+.hero-top { display: flex; gap: 16px; align-items: flex-start; }
+
+.sp-emoji {
+  width: 56px; height: 56px; flex-shrink: 0;
+  background: rgba(46,92,48,.4);
+  border: 1.5px solid rgba(120,184,122,.3);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.6rem;
+}
+
+.sp-common {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 700; color: var(--cream); line-height: 1.15;
+}
+
+.sp-sci {
+  font-style: italic; font-size: 1rem;
+  color: var(--sand); margin-top: 3px; opacity: .85;
+}
+
+.conf-pill {
+  display: inline-block; margin-top: 8px;
+  font-family: 'Space Mono', monospace;
+  font-size: .56rem; letter-spacing: .14em; text-transform: uppercase;
+  padding: 3px 10px; border-radius: 20px;
+  background: rgba(74,138,76,.2); border: 1px solid rgba(120,184,122,.3);
+  color: var(--lichen);
+}
+
+/* Info grid */
+.info-grid {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 10px; margin-bottom: 10px;
+}
+@media (max-width: 400px) { .info-grid { grid-template-columns: 1fr; } }
+
+.info-tile {
+  background: rgba(22,35,24,.75);
+  border: 1px solid rgba(120,184,122,.13);
+  border-radius: var(--r); padding: 18px 16px;
+  position: relative; overflow: hidden;
+}
+
+.info-tile::before {
+  content: ''; position: absolute; top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--fern), var(--moss));
+  opacity: .6;
+}
+
+.info-tile.wide { grid-column: 1 / -1; }
+
+.tile-label {
+  font-family: 'Space Mono', monospace;
+  font-size: .56rem; letter-spacing: .2em; text-transform: uppercase;
+  color: var(--lichen); margin-bottom: 8px; opacity: .75;
+}
+
+.tile-body {
+  font-size: .95rem; line-height: 1.7; color: var(--cream); opacity: .9;
+}
+
+.price-big {
+  font-size: 1.6rem; font-weight: 700;
+  color: var(--gold); font-family: 'Cormorant Garamond', serif;
+  line-height: 1.1;
+}
+
+.price-note {
+  font-size: .78rem; color: var(--sand);
+  margin-top: 4px; opacity: .7; line-height: 1.5;
+}
+
+/* Morphs */
+.morphs {
+  display: flex; flex-wrap: wrap; gap: 7px; margin-top: 6px;
+}
+
+.morph {
+  font-family: 'Space Mono', monospace;
+  font-size: .58rem; letter-spacing: .06em;
+  padding: 5px 11px; border-radius: 2px; border: 1px solid;
+  transition: opacity .2s;
+}
+
+.morph:nth-child(5n+1) { color: var(--lichen);  border-color: rgba(120,184,122,.45); background: rgba(120,184,122,.07); }
+.morph:nth-child(5n+2) { color: var(--gold);    border-color: rgba(232,184,74,.4);  background: rgba(232,184,74,.06); }
+.morph:nth-child(5n+3) { color: var(--sand);    border-color: rgba(212,168,106,.4); background: rgba(212,168,106,.06); }
+.morph:nth-child(5n+4) { color: #d4704a;        border-color: rgba(212,112,74,.4);  background: rgba(212,112,74,.06); }
+.morph:nth-child(5n+5) { color: var(--dew);     border-color: rgba(184,218,185,.3); background: rgba(184,218,185,.05); }
+
+/* Care note */
+.care-tile {
+  background: rgba(140,58,24,.1);
+  border: 1px solid rgba(200,132,42,.25);
+  border-left: 3px solid var(--amber);
+  border-radius: 0 var(--r) var(--r) 0;
+  padding: 16px 18px; margin-top: 10px;
+}
+
+.care-tile .tile-label { color: var(--amber); }
+
+/* ── Price Checker ───────────────────────────────────────── */
+.price-checker {
+  margin-top: 12px;
+  background: rgba(22,35,24,.75);
+  border: 1px solid rgba(120,184,122,.18);
+  border-radius: var(--r);
+  overflow: hidden;
+}
+
+.checker-header {
+  padding: 14px 18px 10px;
+  border-bottom: 1px solid rgba(120,184,122,.1);
+}
+
+.checker-header .tile-label { margin-bottom: 0; }
+
+.checker-body { padding: 16px 18px 18px; }
+
+.checker-row {
+  display: flex; gap: 10px; align-items: center;
+}
+
+.price-input-wrap {
+  position: relative; flex: 1;
+}
+
+.price-input-wrap span {
+  position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.1rem; color: var(--gold); pointer-events: none;
+}
+
+.price-input {
+  width: 100%; padding: 12px 12px 12px 26px;
+  background: rgba(14,26,15,.6);
+  border: 1px solid rgba(120,184,122,.25);
+  border-radius: calc(var(--r) - 1px);
+  color: var(--cream);
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.2rem;
+  outline: none; transition: border-color .2s;
+}
+.price-input:focus { border-color: rgba(120,184,122,.55); }
+.price-input::placeholder { color: rgba(240,232,213,.3); font-style: italic; }
+
+.check-btn {
+  padding: 12px 18px;
+  background: var(--fern);
+  border: 1px solid rgba(120,184,122,.35);
+  border-radius: calc(var(--r) - 1px);
+  color: var(--dew);
+  font-family: 'Space Mono', monospace;
+  font-size: .6rem; letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer; white-space: nowrap; transition: all .2s;
+}
+.check-btn:hover { background: var(--moss); color: var(--cream); }
+
+/* Rating result */
+.rating-result {
+  display: none; margin-top: 14px;
+  border-radius: calc(var(--r) - 1px);
+  padding: 16px;
+  animation: rise .3s ease;
+}
+.rating-result.show { display: block; }
+
+/* Four rating states */
+.rating-result.tgtbt {
+  background: rgba(220,60,40,.12);
+  border: 1px solid rgba(220,60,40,.35);
+  border-left: 3px solid #dc3c28;
+}
+.rating-result.great {
+  background: rgba(60,180,80,.12);
+  border: 1px solid rgba(60,180,80,.35);
+  border-left: 3px solid #3cb450;
+}
+.rating-result.average {
+  background: rgba(200,180,40,.1);
+  border: 1px solid rgba(200,180,40,.3);
+  border-left: 3px solid #c8b428;
+}
+.rating-result.overpriced {
+  background: rgba(200,80,20,.12);
+  border: 1px solid rgba(200,80,20,.35);
+  border-left: 3px solid #c85014;
+}
+
+.rating-top {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 8px;
+}
+
+.rating-icon { font-size: 1.5rem; }
+
+.rating-label {
+  font-family: 'Cormorant Garamond', serif;
+  font-size: 1.3rem; font-weight: 700; line-height: 1;
+}
+
+.tgtbt  .rating-label { color: #f07060; }
+.great  .rating-label { color: #60d870; }
+.average .rating-label { color: #e8d050; }
+.overpriced .rating-label { color: #e87040; }
+
+.rating-sub {
+  font-family: 'Space Mono', monospace;
+  font-size: .62rem; line-height: 1.65;
+  letter-spacing: .03em;
+}
+.tgtbt  .rating-sub { color: #f09080; }
+.great  .rating-sub { color: #90e890; }
+.average .rating-sub { color: #e8d878; }
+.overpriced .rating-sub { color: #e89060; }
+
+/* Visual gauge bar */
+.gauge {
+  margin-top: 12px; height: 6px;
+  background: rgba(255,255,255,.08); border-radius: 3px; overflow: hidden;
+}
+.gauge-fill {
+  height: 100%; border-radius: 3px;
+  transition: width .6s cubic-bezier(.4,0,.2,1);
+}
+.tgtbt   .gauge-fill { background: linear-gradient(90deg, #8c2010, #dc3c28); width: 15%; }
+.great   .gauge-fill { background: linear-gradient(90deg, #2a8c3a, #3cb450); width: 40%; }
+.average .gauge-fill { background: linear-gradient(90deg, #8c7a10, #c8b428); width: 65%; }
+.overpriced .gauge-fill { background: linear-gradient(90deg, #8c3010, #c85014); width: 92%; }
+
+/* Divider */
+.divider {
+  text-align: center; margin: 20px 0 0;
+  font-family: 'Space Mono', monospace;
+  font-size: .55rem; letter-spacing: .5em;
+  color: rgba(120,184,122,.25);
+}
+
+/* ── Reset button ────────────────────────────────────────── */
+#reset-wrap { display: none; margin-top: 18px; }
+#reset-wrap.show { display: block; }
+
+.reset-btn {
+  width: 100%; padding: 16px;
+  background: transparent;
+  border: 1px solid rgba(120,184,122,.2);
+  border-radius: var(--r);
+  color: var(--sand);
+  font-family: 'Space Mono', monospace;
+  font-size: .62rem; letter-spacing: .12em; text-transform: uppercase;
+  cursor: pointer; transition: all .2s;
+}
+.reset-btn:hover { border-color: rgba(120,184,122,.45); color: var(--dew); }
+
+/* ── Ad placeholder slot ─────────────────────────────────── */
+/* Replace this div content with your AdMob/AdSense code */
+.ad-slot {
+  margin-top: 24px;
+  min-height: 60px;
+  background: rgba(22,35,24,.5);
+  border: 1px dashed rgba(120,184,122,.15);
+  border-radius: var(--r);
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Space Mono', monospace;
+  font-size: .55rem; letter-spacing: .15em; text-transform: uppercase;
+  color: rgba(120,184,122,.25);
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <svg width="36" height="36" viewBox="0 0 36 36" fill="none">
+        <path d="M18 5C15 5 12 7 11 10C10 13 11 15.5 10.5 18.5C10 21 7.5 22 7.5 22C9 23 12 21.5 12.5 19C12.5 19 13 21 12.5 25C13.5 25 15 23 15 20C15.5 21.5 16 23.5 16 25C16.5 23.5 16.5 21.5 18 20C19.5 21.5 19.5 23.5 20 25C20 23.5 20.5 21.5 21 20C21 23 22.5 25 23.5 25C23.5 21 23 19 23.5 19C24 21.5 27 23 28.5 22C28.5 22 26 21 25.5 18.5C25 15.5 26 13 25 10C24 7 21 5 18 5Z" fill="rgba(120,184,122,0.7)"/>
+        <circle cx="15" cy="9" r="1.2" fill="rgba(212,168,106,0.9)"/>
+        <circle cx="21" cy="9" r="1.2" fill="rgba(212,168,106,0.9)"/>
+      </svg>
+    </div>
+    <h1>Reptile<em>ID</em></h1>
+    <p class="sub">AI Species Identifier</p>
+  </div>
+
+  <!-- Upload card -->
+  <div class="card" id="upload-card">
+
+    <!-- Main tap area — gallery on desktop, shows "Take Photo / Choose Photo" sheet on mobile -->
+    <div class="capture-area" id="capture-area">
+      <!-- On mobile this opens the native camera/gallery sheet -->
+      <input type="file" id="file-input" accept="image/*">
+      <svg class="cam-icon" viewBox="0 0 60 60" fill="none">
+        <rect x="6" y="14" width="48" height="36" rx="4" stroke="rgba(120,184,122,0.55)" stroke-width="1.5"/>
+        <circle cx="30" cy="32" r="10" stroke="rgba(120,184,122,0.55)" stroke-width="1.5"/>
+        <circle cx="30" cy="32" r="4" fill="rgba(120,184,122,0.3)"/>
+        <rect x="24" y="10" width="12" height="7" rx="2.5" stroke="rgba(120,184,122,0.45)" stroke-width="1.5"/>
+        <circle cx="47" cy="22" r="2.5" fill="rgba(212,168,106,0.6)"/>
+      </svg>
+      <h2>Tap to add photo</h2>
+      <p>Camera · Gallery · Files</p>
+    </div>
+
+    <!-- OR: two explicit buttons -->
+    <div class="btn-row">
+      <button class="action-btn" id="camera-btn" type="button">
+        <input type="file" id="camera-input" accept="image/*" capture="environment" style="position:absolute;inset:0;opacity:0;cursor:pointer;">
+        <span class="ico">📷</span> Take Photo
+      </button>
+      <button class="action-btn" id="gallery-btn" type="button">
+        <input type="file" id="gallery-input" accept="image/*" style="position:absolute;inset:0;opacity:0;cursor:pointer;">
+        <span class="ico">🖼</span> Gallery
+      </button>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div id="preview-section">
+    <div class="preview-img-wrap">
+      <img id="preview-img" src="" alt="Selected reptile photo">
+      <span class="preview-badge">Photo selected</span>
+    </div>
+    <button class="change-link" id="change-btn">✕ Remove &amp; choose another</button>
+  </div>
+
+  <!-- Identify button -->
+  <button class="identify-btn" id="identify-btn" disabled>
+    Identify Species <span class="arrow">→</span>
+  </button>
+
+  <!-- Loading -->
+  <div id="loading">
+    <div class="scan-wrap">
+      <p class="scan-label">Scanning scales &amp; patterns…</p>
+      <div class="scanline"><div class="scanline-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Error -->
+  <div id="error-box">
+    <div class="error-inner" id="error-text"></div>
+  </div>
+
+  <!-- Results -->
+  <div id="results">
+
+    <div class="species-hero">
+      <div class="hero-top">
+        <div class="sp-emoji" id="r-emoji">🦎</div>
+        <div>
+          <div class="sp-common" id="r-name"></div>
+          <div class="sp-sci" id="r-sci"></div>
+          <span class="conf-pill" id="r-conf"></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="info-grid">
+      <div class="info-tile wide">
+        <div class="tile-label">📋 Overview</div>
+        <div class="tile-body" id="r-overview"></div>
+      </div>
+      <div class="info-tile">
+        <div class="tile-label">🍽 Diet</div>
+        <div class="tile-body" id="r-diet"></div>
+      </div>
+      <div class="info-tile">
+        <div class="tile-label">💰 Price Range</div>
+        <div class="price-big" id="r-price"></div>
+        <div class="price-note" id="r-pnote"></div>
+      </div>
+      <div class="info-tile wide">
+        <div class="tile-label">🎨 Color Morphs</div>
+        <div class="morphs" id="r-morphs"></div>
+      </div>
+    </div>
+
+    <div class="care-tile">
+      <div class="tile-label">⚠ Care Note</div>
+      <div class="tile-body" id="r-care"></div>
+    </div>
+
+    <!-- Price Checker -->
+    <div class="price-checker">
+      <div class="checker-header">
+        <div class="tile-label">🏷 Price Check — Is Your Deal Worth It?</div>
+      </div>
+      <div class="checker-body">
+        <div class="checker-row">
+          <div class="price-input-wrap">
+            <span>$</span>
+            <input class="price-input" id="user-price" type="number" min="0" placeholder="Enter price you were quoted" inputmode="decimal">
+          </div>
+          <button class="check-btn" id="check-price-btn">Check →</button>
+        </div>
+        <div class="rating-result" id="rating-result">
+          <div class="rating-top">
+            <span class="rating-icon" id="rating-icon"></span>
+            <span class="rating-label" id="rating-label"></span>
+          </div>
+          <div class="rating-sub" id="rating-sub"></div>
+          <div class="gauge"><div class="gauge-fill"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider">· · ·</div>
+  </div>
+
+  <!-- Reset -->
+  <div id="reset-wrap">
+    <button class="reset-btn" id="reset-btn">← Identify Another Reptile</button>
+  </div>
+
+  <!-- AD SLOT — replace inner content with your AdMob banner code -->
+  <div class="ad-slot" id="ad-slot">
+    <!-- INSERT AD CODE HERE -->
+    Ad Banner Slot
+  </div>
+
+</div><!-- /wrap -->
+
+<script>
+// ── File handling ────────────────────────────────────────────
+const inputs = ['file-input','camera-input','gallery-input'].map(id => document.getElementById(id));
+inputs.forEach(inp => inp.addEventListener('change', e => setFile(e.target.files[0])));
+
+let selectedFile = null;
+
+function setFile(file) {
+  if (!file || !file.type.startsWith('image/')) return;
+  selectedFile = file;
+  document.getElementById('preview-img').src = URL.createObjectURL(file);
+  document.getElementById('preview-section').classList.add('show');
+  document.getElementById('identify-btn').disabled = false;
+  hide('results'); hide('error-box'); hide('reset-wrap'); hide('loading');
+  // scroll to preview
+  document.getElementById('preview-section').scrollIntoView({behavior:'smooth', block:'nearest'});
+}
+
+document.getElementById('change-btn').addEventListener('click', resetAll);
+
+// ── Identify ─────────────────────────────────────────────────
+document.getElementById('identify-btn').addEventListener('click', runIdentify);
+document.getElementById('reset-btn').addEventListener('click', resetAll);
+
+function resetAll() {
+  selectedFile = null;
+  document.getElementById('preview-img').src = '';
+  document.getElementById('identify-btn').disabled = true;
+  inputs.forEach(i => i.value = '');
+  hide('preview-section'); hide('results'); hide('error-box'); hide('reset-wrap'); hide('loading');
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+async function runIdentify() {
+  if (!selectedFile) return;
+  document.getElementById('identify-btn').disabled = true;
+  show('loading'); hide('results'); hide('error-box'); hide('reset-wrap');
+
+  try {
+    const b64 = await toBase64(selectedFile);
+    const mt  = selectedFile.type || 'image/jpeg';
+
+    const PROMPT = `You are a reptile expert. Carefully analyze this image and identify the species. Reply ONLY with a JSON object — no markdown fences, no explanation outside the JSON.
+
+JSON structure:
+{
+  "emoji": "one emoji for this reptile type",
+  "commonName": "Common name",
+  "scientificName": "Scientific name",
+  "confidence": "High | Medium | Low",
+  "overview": "2-3 engaging sentences about this species as a pet or in nature",
+  "diet": "Full diet: prey items, feeding schedule, calcium/vitamin supplements needed",
+  "priceRange": "$XX – $XXX",
+  "priceMin": 0,
+  "priceMax": 0,
+  "priceNote": "Brief note on what drives price variation",
+  "morphs": ["list", "of", "up", "to", "12", "color", "morphs", "or", "variants"],
+  "careNote": "One critical husbandry tip or safety warning",
+  "notAReptile": false
+}
+
+priceMin and priceMax must be integers representing the typical LOW and HIGH end of the market price in USD for a standard (non-rare-morph) specimen. These will be used to rate whether a listed price is a good deal.
+
+If the image contains no reptile: set notAReptile true, commonName "No Reptile Found", overview explaining what was seen instead. All other fields empty string or empty array.`;
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1024,
+        messages: [{ role: 'user', content: [
+          { type: 'image', source: { type: 'base64', media_type: mt, data: b64 } },
+          { type: 'text',  text: PROMPT }
+        ]}]
+      })
+    });
+
+    if (!resp.ok) {
+      const e = await resp.json().catch(() => ({}));
+      throw new Error(e.error?.message || `Server error ${resp.status}`);
+    }
+
+    const data = await resp.json();
+    const raw  = data.content.map(b => b.text || '').join('');
+    const json = JSON.parse(raw.replace(/```json|```/g, '').trim());
+    renderResults(json);
+
+  } catch(err) {
+    document.getElementById('error-text').textContent = '⚠ ' + (err.message || 'Something went wrong. Please try again.');
+    show('error-box');
+    document.getElementById('identify-btn').disabled = false;
+  } finally {
+    hide('loading');
+    show('reset-wrap');
+  }
+}
+
+function renderResults(r) {
+  set('r-emoji',    r.emoji || '🦎');
+  set('r-name',     r.commonName || 'Unknown Species');
+  set('r-sci',      r.scientificName || '');
+  set('r-conf',     'Confidence: ' + (r.confidence || 'N/A'));
+  set('r-overview', r.overview || '');
+  set('r-diet',     r.diet || '');
+  set('r-price',    r.priceRange || 'N/A');
+  set('r-pnote',    r.priceNote || '');
+  set('r-care',     r.careNote || '');
+
+  // Store price bounds for checker
+  window._priceMin = parseFloat(r.priceMin) || 0;
+  window._priceMax = parseFloat(r.priceMax) || 0;
+
+  // Reset price checker
+  document.getElementById('user-price').value = '';
+  document.getElementById('rating-result').className = 'rating-result';
+
+  const mc = document.getElementById('r-morphs');
+  mc.innerHTML = '';
+  const morphs = Array.isArray(r.morphs) ? r.morphs : [];
+  if (morphs.length === 0) {
+    mc.innerHTML = '<span style="font-style:italic;opacity:.5;font-size:.9rem">No notable morphs documented</span>';
+  } else {
+    morphs.forEach(m => {
+      const chip = document.createElement('span');
+      chip.className = 'morph';
+      chip.textContent = m;
+      mc.appendChild(chip);
+    });
+  }
+
+  show('results');
+  document.getElementById('results').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// ── Price Checker ─────────────────────────────────────────────
+document.getElementById('check-price-btn').addEventListener('click', checkPrice);
+document.getElementById('user-price').addEventListener('keydown', e => { if (e.key === 'Enter') checkPrice(); });
+
+function checkPrice() {
+  const input = parseFloat(document.getElementById('user-price').value);
+  const min = window._priceMin || 0;
+  const max = window._priceMax || 0;
+  const el = document.getElementById('rating-result');
+
+  if (isNaN(input) || input <= 0) {
+    el.className = 'rating-result average show';
+    document.getElementById('rating-icon').textContent = '❓';
+    document.getElementById('rating-label').textContent = 'Enter a price';
+    document.getElementById('rating-sub').textContent = 'Type the price you were quoted above and tap Check.';
+    return;
+  }
+
+  if (min === 0 && max === 0) {
+    el.className = 'rating-result average show';
+    document.getElementById('rating-icon').textContent = '❓';
+    document.getElementById('rating-label').textContent = 'No price data';
+    document.getElementById('rating-sub').textContent = 'Market price data wasn\'t available for this species.';
+    return;
+  }
+
+  const mid    = (min + max) / 2;
+  const spread = max - min;
+
+  let tier, icon, label, sub;
+
+  if (input < min * 0.5) {
+    // Less than 50% of market low — almost certainly too good to be true
+    tier  = 'tgtbt';
+    icon  = '🚨';
+    label = 'Too Good to Be True';
+    sub   = `At $${input.toFixed(0)}, this is less than half the typical market low of $${min}. Proceed with extreme caution — this could indicate a sick animal, scam listing, or illegal sale. Always meet in person and verify health before buying.`;
+  } else if (input < min * 0.85) {
+    // Below market low but not suspiciously so
+    tier  = 'great';
+    icon  = '🔥';
+    label = 'Great Deal';
+    sub   = `$${input.toFixed(0)} is well below the typical range of $${min}–$${max}. This is an excellent price — just make sure the animal is healthy and the seller is reputable before committing.`;
+  } else if (input <= max * 1.1) {
+    // Within or just above the normal range
+    tier  = 'average';
+    icon  = '✅';
+    label = 'Average Price';
+    sub   = `$${input.toFixed(0)} falls within the normal market range of $${min}–$${max}. This is a fair price — shop around if you want a better deal, but this seller is pricing honestly.`;
+  } else if (input <= max * 1.5) {
+    // Up to 50% above market high
+    tier  = 'overpriced';
+    icon  = '💸';
+    label = 'Overpriced';
+    sub   = `$${input.toFixed(0)} is above the typical range of $${min}–$${max}. You may be paying a premium for a rare morph, proven breeder, or high-end setup — but if not, consider negotiating or looking elsewhere.`;
+  } else {
+    // More than 50% above market high
+    tier  = 'overpriced';
+    icon  = '🚩';
+    label = 'Significantly Overpriced';
+    sub   = `$${input.toFixed(0)} is well above the typical market high of $${max}. Unless this is an exceptionally rare morph or includes extensive equipment, this price is hard to justify. Shop around.`;
+  }
+
+  el.className = `rating-result ${tier} show`;
+  document.getElementById('rating-icon').textContent  = icon;
+  document.getElementById('rating-label').textContent = label;
+  document.getElementById('rating-sub').textContent   = sub;
+}
+
+// ── Helpers ───────────────────────────────────────────────────
+function show(id) { document.getElementById(id).classList.add('show'); }
+function hide(id) { document.getElementById(id).classList.remove('show'); }
+function set(id, txt) { document.getElementById(id).textContent = txt; }
+
+function toBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload  = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+</script>
+</body>
+</html>
